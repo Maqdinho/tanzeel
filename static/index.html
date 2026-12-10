@@ -74,6 +74,7 @@
       <div class="block" id="photos-block" hidden>
         <div class="block-head"><span>الصور</span><span class="muted small" id="photos-hint"></span></div>
         <div class="photo-grid" id="photo-grid"></div>
+        <button id="photo-all" class="link-btn" type="button">إلغاء الكل</button>
       </div>
 
       <div class="block" id="quality-block">
@@ -156,7 +157,14 @@
   <div class="pbar">
     <span class="mono small" id="p-name"></span>
     <a id="p-save" class="primary" download>حفظ الصورة</a>
+    <button id="p-pick" class="secondary" type="button">شيلها من الاختيار</button>
   </div>
+</div>
+
+<div id="photo-bar" class="photobar" hidden>
+  <span class="mono small" id="photo-count"></span>
+  <button id="photo-dl" class="primary" type="button">تنزيل الصور</button>
+  <p class="muted small" id="photo-note" hidden></p>
 </div>
 
 <script src="/static/app.js"></script>

@@ -91,6 +91,7 @@ $("go").addEventListener("click", async () => {
 
 $("back").addEventListener("click", () => {
   state.info = null;
+  hidePhotoBar();
   show("s-home");
 });
 
@@ -142,11 +143,13 @@ function renderResult(url) {
   $("start").hidden = isPhoto;
   $("start").textContent = "تنزيل";
   $("photos-block").hidden = !isPhoto;
+  $("photo-bar").hidden = !isPhoto;
+  document.body.classList.toggle("has-photo-bar", isPhoto);
   if (isPhoto) renderPhotos();
   syncMode();
 }
 
-/* ---------- photos ---------- */
+/* ---------- photos: pick the slides, then download the picked ones ---------- */
 
 const thumbUrl = (u) => "/api/thumb?u=" + encodeURIComponent(u);
 const photoUrl = (u) => "/api/photo?u=" + encodeURIComponent(u);
@@ -157,23 +160,109 @@ function photoName(i) {
   return `${base}-${String(i).padStart(2, "0")}.jpg`;
 }
 
-function renderPhotos() {
-  const photos = state.info?.photos || [];
-  const grid = $("photo-grid");
-  grid.innerHTML = "";
-  photos.forEach((p, i) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "ph";
-    b.innerHTML = `<img loading="lazy" src="${thumbUrl(p.thumb)}" alt=""><span class="ph-n">${i + 1}</span>`;
-    b.onclick = () => openPhoto(p, i);
-    grid.appendChild(b);
-  });
-  $("photos-hint").textContent = `${photos.length} صور · اضغط على الصورة`;
+const allPhotos = () => state.info?.photos || [];
+const pickedPhotos = () => allPhotos().filter((p) => p.sel);
+
+function hidePhotoBar() {
+  $("photo-bar").hidden = true;
+  document.body.classList.remove("has-photo-bar");
 }
 
-function openPhoto(p, i) {
-  const name = photoName(i + 1);
+function renderPhotos() {
+  const list = allPhotos();
+  const grid = $("photo-grid");
+  grid.innerHTML = "";
+  list.forEach((p) => {
+    if (p.sel === undefined) p.sel = true;      // everything starts selected
+    const tile = document.createElement("div");
+    tile.className = "ph " + (p.sel ? "is-on" : "is-off");
+    tile.innerHTML =
+      `<img loading="lazy" src="${thumbUrl(p.thumb)}" alt="">` +
+      `<span class="ph-n">${p.i}</span>` +
+      `<span class="ph-check">${p.sel ? "\u2713" : ""}</span>` +
+      `<button class="ph-eye" type="button" aria-label="شوف الصورة كبيرة">` +
+      `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5"/><path d="M20 15v5h-5"/><path d="M15 4h5v5"/><path d="M9 20H4v-5"/></svg>` +
+      `</button>`;
+    tile.addEventListener("click", () => {
+      p.sel = !p.sel;
+      paintTile(tile, p);
+      syncPhotoAll();
+      updatePhotoBar();
+    });
+    tile.querySelector(".ph-eye").addEventListener("click", (e) => {
+      e.stopPropagation();
+      openPhoto(p);
+    });
+    grid.appendChild(tile);
+  });
+  syncPhotoAll();
+  updatePhotoBar();
+}
+
+function paintTile(tile, p) {
+  tile.classList.toggle("is-on", p.sel);
+  tile.classList.toggle("is-off", !p.sel);
+  const mark = tile.querySelector(".ph-check");
+  if (mark) mark.textContent = p.sel ? "\u2713" : "";
+}
+
+function syncPhotoAll() {
+  const list = allPhotos();
+  $("photo-all").textContent = list.every((p) => p.sel) ? "إلغاء الكل" : "تحديد الكل";
+}
+
+function updatePhotoBar() {
+  const total = allPhotos().length;
+  const n = pickedPhotos().length;
+  $("photos-hint").textContent = `${n} من ${total} مختارة`;
+  $("photo-count").textContent = n ? `${n} صور مختارة` : "مفيش صور مختارة";
+  const btn = $("photo-dl");
+  btn.disabled = n === 0;
+  btn.textContent = n === 0 ? "تنزيل الصور" : (n === 1 ? "تنزيل صورة واحدة" : `تنزيل ${n} صور`);
+}
+
+$("photo-all").addEventListener("click", () => {
+  const list = allPhotos();
+  const makeAll = !list.every((p) => p.sel);
+  list.forEach((p) => (p.sel = makeAll));
+  document.querySelectorAll(".ph").forEach((tile, i) => paintTile(tile, list[i]));
+  syncPhotoAll();
+  updatePhotoBar();
+});
+
+function downloadSelected() {
+  const list = pickedPhotos();
+  if (!list.length) return;
+  const note = $("photo-note");
+  const btn = $("photo-dl");
+  btn.disabled = true;
+  note.hidden = false;
+  note.textContent = "بننزّل " + list.length + " صور. لو المتصفح سألك مرة واحدة، اختار «السماح».";
+  list.forEach((p, i) => {
+    setTimeout(() => {
+      const name = photoName(p.i);
+      const a = document.createElement("a");
+      a.href = photoUrl(p.full) + "&dl=1&name=" + encodeURIComponent(name);
+      a.download = name;
+      a.style.display = "none";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      if (i === list.length - 1) {
+        setTimeout(() => {
+          btn.disabled = false;
+          note.textContent = "خلص. الصور في مجلد التنزيلات، ومنه بتظهر في الجاليري.";
+        }, 1000);
+      }
+    }, i * 900);
+  });
+}
+
+$("photo-dl").addEventListener("click", downloadSelected);
+
+function openPhoto(p) {
+  const name = photoName(p.i);
+  state.viewing = p;
   $("p-img").src = photoUrl(p.full);
   $("p-name").textContent = name;
   const save = $("p-save");
@@ -181,8 +270,26 @@ function openPhoto(p, i) {
   save.setAttribute("download", name);
   $("p-caption").textContent = state.caption || "";
   $("p-caption").hidden = !state.caption;
+  syncPickBtn();
   $("pviewer").hidden = false;
 }
+
+function syncPickBtn() {
+  const p = state.viewing;
+  if (!p) return;
+  $("p-pick").textContent = p.sel ? "شيلها من الاختيار" : "ضمّها للاختيار";
+}
+
+$("p-pick").addEventListener("click", () => {
+  const p = state.viewing;
+  if (!p) return;
+  p.sel = !p.sel;
+  syncPickBtn();
+  const tile = document.querySelectorAll(".ph")[p.i - 1];
+  if (tile) paintTile(tile, p);
+  syncPhotoAll();
+  updatePhotoBar();
+});
 
 function closePhoto() {
   $("pviewer").hidden = true;
