@@ -71,33 +71,38 @@ service needs no credit card and supports Docker, which is the only way to get f
   always shows the full caption.
 - `MAX_ACTIVE_JOBS` (default 1 in Docker) caps concurrent downloads.
 
-## تشغيل التطبيق على التليفون نفسه (Termux)
+## تشغيل التطبيق على التليفون نفسه (Android)
 
-يوتيوب بيرفض سيرفرات الاستضافة ("تأكد إنك مش بوت") مهما جرّبت، لكن شبكة تليفونك مش مرفوضة.
-فالطريقة المجانية اللي بتشتغل: تشغّل التطبيق على التليفون نفسه وتفتحه من كروم.
+يوتيوب بيرفض سيرفرات الاستضافة ("تأكد إنك مش بوت") مهما جرّبت من عميل أو توكن،
+لكن شبكة تليفونك مش مرفوضة. فالحل المجاني اللي بيشتغل: التطبيق يشتغل على التليفون
+نفسه، وتفتحه من كروم على `127.0.0.1:8000`. كل باكدجات المشروع ليها نسخة جاهزة
+لمعالج التليفون (aarch64)، فمفيش أي بناء من السورس.
 
 1. نزّل **Termux** من F-Droid (مش من Play Store، نسخة المتجر قديمة):
    `https://f-droid.org/packages/com.termux/`
-2. افتح Termux واكتب السطر ده، واستنى لحد ما يخلص:
+2. في Termux:
    ```
-   pkg update -y && pkg upgrade -y && pkg install -y python ffmpeg git
+   pkg update -y && pkg install -y proot-distro
+   proot-distro install debian
+   proot-distro login debian
    ```
-3. نزّل التطبيق:
+3. جوّه Debian (هتلاقي السطر بدأ بـ `root@localhost`):
    ```
+   apt update && apt install -y python3 python3-pip git ffmpeg
    git clone https://github.com/Maqdinho/tanzeel
    cd tanzeel
-   pip install -r requirements-termux.txt
+   pip install --break-system-packages -r requirements.txt
    ```
-4. شغّله:
+4. شغّل التطبيق:
    ```
-   uvicorn app:app --host 127.0.0.1 --port 8000
+   python3 -m uvicorn app:app --host 127.0.0.1 --port 8000
    ```
-5. افتح كروم على التليفون واكتب: `http://127.0.0.1:8000`
-   (أو من Termux: `termux-open-url http://127.0.0.1:8000`)
+5. افتح كروم على التليفون: `http://127.0.0.1:8000`
 
-ملاحظات: خلي الشاشة مفتوحة، ولو التليفون بيهدّي التطبيق اكتب `termux-wake-lock`.
-الملفات بتنزل في مجلد Download بتاع التليفون زي أي تحميل عادي. سيبك من Termux شغّال
-وقت التحميل. يوتيوب هنا بيشتغل لأن الطلب خارج من شبكة تليفونك مش من سيرفر.
+ملاحظات: أول تثبيت بياخد شوية وقت وحجمه حوالي 1 جيجا، فخليه على الواي فاي.
+سيب Termux شغّال وقت التحميل، ولو النظام بيهدّي التطبيقات اكتب في Termux
+`termux-wake-lock`. الملفات بتنزل في مجلد Download بتاع التليفون زي أي تحميل عادي.
+يوتيوب هنا بيشتغل لأن الطلب خارج من شبكة تليفونك مش من سيرفر استضافة.
 
 ## خطوات النشر (بالعربي)
 
