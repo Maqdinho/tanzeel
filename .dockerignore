@@ -1,0 +1,6 @@
+node_modules
+shots.js
+*.png
+*.mp4
+__pycache__
+.git

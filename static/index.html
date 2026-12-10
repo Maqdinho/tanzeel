@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0c10">
+<title>تنزيل</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="app">
+
+  <header class="top">
+    <div class="mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
+    </div>
+    <div class="brand">
+      <span class="name">تنزيل</span>
+      <span class="tag">فيديو وصور من أي لينك</span>
+    </div>
+  </header>
+
+  <main>
+    <!-- home -->
+    <section id="s-home" class="screen">
+      <h1>حمّل الفيديو أو الصورة<br>بجودتها، ومعاها الكابشن.</h1>
+      <p class="lede">الصق لينك البوست. هنقرا العنوان والكابشن والجودات المتاحة، وانت تختار.</p>
+
+      <div class="field">
+        <input id="url" type="url" dir="ltr" inputmode="url" autocomplete="off"
+               spellcheck="false" placeholder="https://…">
+        <button id="paste" class="ghost-btn" type="button">لصق</button>
+      </div>
+
+      <button id="go" class="primary" type="button">تحميل</button>
+
+      <div class="platforms" aria-label="المنصات المدعومة">
+        <span>X</span><span>إنستجرام</span><span>فيسبوك</span><span>يوتيوب</span><span>تيك توك</span>
+      </div>
+
+      <p id="home-err" class="err" hidden></p>
+    </section>
+
+    <!-- loading -->
+    <section id="s-load" class="screen" hidden>
+      <div class="skel skel-thumb"></div>
+      <div class="skel skel-line w70"></div>
+      <div class="skel skel-line w45"></div>
+      <div class="skel-row"><div class="skel skel-chip"></div><div class="skel skel-chip"></div><div class="skel skel-chip"></div></div>
+      <p class="muted center">بنجهّز اللينك…</p>
+    </section>
+
+    <!-- result -->
+    <section id="s-result" class="screen" hidden>
+      <button id="back" class="link-btn" type="button">← لينك تاني</button>
+
+      <div class="card media">
+        <div class="thumb" id="thumb"><img id="thumb-img" alt=""><span class="dur" id="dur"></span></div>
+        <div class="media-body">
+          <h2 id="title" dir="auto"></h2>
+          <p id="uploader" class="muted small"></p>
+        </div>
+      </div>
+
+      <div class="card caption-card" id="caption-card">
+        <div class="cap-head">
+          <span class="cap-label">كابشن البوست</span>
+          <button id="copy-cap" class="link-btn" type="button">نسخ</button>
+        </div>
+        <p id="caption" class="cap-text" dir="auto"></p>
+        <button id="cap-more" class="link-btn" type="button" hidden>المزيد</button>
+      </div>
+
+      <div class="block" id="quality-block">
+        <div class="block-head"><span>الجودة</span><span class="muted small" id="qual-hint"></span></div>
+        <div class="chips" id="qualities"></div>
+      </div>
+
+      <div class="block" id="mode-block">
+        <div class="block-head"><span>طريقة التنزيل</span></div>
+        <div class="seg" id="modes">
+          <button class="seg-btn is-on" data-mode="original" type="button">
+            <b>الملف زي ما هو</b><small>بدون إعادة ترميز</small>
+          </button>
+          <button class="seg-btn" data-mode="burn" type="button">
+            <b>الكابشن محروق</b><small>جوه الفيديو · 720p</small>
+          </button>
+        </div>
+      </div>
+
+      <button id="start" class="primary" type="button">تنزيل</button>
+      <p id="result-err" class="err" hidden></p>
+    </section>
+
+    <!-- progress -->
+    <section id="s-progress" class="screen" hidden>
+      <div class="card prog-card">
+        <div class="prog-head">
+          <span id="phase">بننزّل…</span>
+          <span id="pct" class="mono">0%</span>
+        </div>
+        <div class="bar"><i id="bar"></i></div>
+        <p class="muted small" id="prog-note">سيب الصفحة مفتوحة، الملف بيتبني على السيرفر.</p>
+      </div>
+    </section>
+
+    <!-- done -->
+    <section id="s-done" class="screen" hidden>
+      <div class="card done-card">
+        <div class="ok-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 6 6L20 6"/></svg>
+        </div>
+        <h2>الملف جاهز</h2>
+        <p class="muted small clamp1" id="done-name" dir="auto"></p>
+        <p class="muted small" id="done-size"></p>
+        <a id="save" class="primary" download>حفظ الملف</a>
+        <button id="watch" class="secondary" type="button">مشاهدة مع الكابشن</button>
+        <button id="again" class="link-btn center" type="button">لينك جديد</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- viewer -->
+<div id="viewer" class="viewer" hidden>
+  <div class="v-caption" id="v-caption" dir="auto"></div>
+  <video id="v-video" playsinline preload="metadata"></video>
+  <div class="v-bar" dir="ltr">
+    <button id="v-save" class="v-btn small" type="button" aria-label="حفظ">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
+    </button>
+    <button id="v-back" class="v-btn" type="button" aria-label="رجوع 10 ثواني">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.8-6.3"/><path d="M3 4.2v5h5"/></svg>
+      <span class="n">10</span>
+    </button>
+    <button id="v-play" class="v-btn big" type="button" aria-label="تشغيل">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+    </button>
+    <button id="v-fwd" class="v-btn" type="button" aria-label="تقديم 10 ثواني">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 12a8.5 8.5 0 1 1-2.8-6.3"/><path d="M21 4.2v5h-5"/></svg>
+      <span class="n">10</span>
+    </button>
+    <button id="v-close" class="v-btn small" type="button" aria-label="إغلاق">✕</button>
+  </div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+fastapi==0.162.5
+uvicorn==0.54.0
+yt-dlp==2026.10.21
+# yt-dlp only accepts curl_cffi 0.5.10 or 0.10.x-0.16.x; newer breaks impersonation,
+# and without impersonation TikTok refuses the request.
+curl_cffi==0.13.0

@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: tanzeel
+    runtime: docker
+    plan: free
+    region: frankfurt        # closest free region to Egypt
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: MAX_ACTIVE_JOBS
+        value: "1"
+      - key: JOB_TTL_SECONDS
+        value: "2700"
