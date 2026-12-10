@@ -21,6 +21,14 @@ YouTube: the only free workaround is cookies exported from his own browser, supp
 `COOKIES_TXT` env var (contents of a `cookies.txt`). That is his call, and it means his
 YouTube session lives on the server. Without it, YouTube stays unsupported on free hosting.
 
+## Run on the phone itself (Android, Termux)
+
+YouTube blocks datacenter IPs ("Sign in to confirm you're not a bot") no matter which
+yt-dlp client or PO token you use. The phone's own IP is not blocked, so running the app
+on the phone is the free route that actually works. `requirements-termux.txt` skips
+curl_cffi (no Android wheel); the app falls back without impersonation, which Instagram,
+X and Facebook do not need.
+
 ## Run locally
 
 ```bash
@@ -62,6 +70,34 @@ service needs no credit card and supports Docker, which is the only way to get f
 - Captions longer than 4 lines are truncated with an ellipsis on the burned copy; the app
   always shows the full caption.
 - `MAX_ACTIVE_JOBS` (default 1 in Docker) caps concurrent downloads.
+
+## تشغيل التطبيق على التليفون نفسه (Termux)
+
+يوتيوب بيرفض سيرفرات الاستضافة ("تأكد إنك مش بوت") مهما جرّبت، لكن شبكة تليفونك مش مرفوضة.
+فالطريقة المجانية اللي بتشتغل: تشغّل التطبيق على التليفون نفسه وتفتحه من كروم.
+
+1. نزّل **Termux** من F-Droid (مش من Play Store، نسخة المتجر قديمة):
+   `https://f-droid.org/packages/com.termux/`
+2. افتح Termux واكتب السطر ده، واستنى لحد ما يخلص:
+   ```
+   pkg update -y && pkg upgrade -y && pkg install -y python ffmpeg git
+   ```
+3. نزّل التطبيق:
+   ```
+   git clone https://github.com/Maqdinho/tanzeel
+   cd tanzeel
+   pip install -r requirements-termux.txt
+   ```
+4. شغّله:
+   ```
+   uvicorn app:app --host 127.0.0.1 --port 8000
+   ```
+5. افتح كروم على التليفون واكتب: `http://127.0.0.1:8000`
+   (أو من Termux: `termux-open-url http://127.0.0.1:8000`)
+
+ملاحظات: خلي الشاشة مفتوحة، ولو التليفون بيهدّي التطبيق اكتب `termux-wake-lock`.
+الملفات بتنزل في مجلد Download بتاع التليفون زي أي تحميل عادي. سيبك من Termux شغّال
+وقت التحميل. يوتيوب هنا بيشتغل لأن الطلب خارج من شبكة تليفونك مش من سيرفر.
 
 ## خطوات النشر (بالعربي)
 

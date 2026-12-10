@@ -1,6 +1,7 @@
 """Small web app: paste a link, get the file, optionally with the post caption burned in."""
 import ipaddress
 import os
+import tempfile
 import re
 import shutil
 import socket
@@ -18,7 +19,7 @@ from pydantic import BaseModel
 import engine
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-WORK_ROOT = os.environ.get("WORK_ROOT", "/tmp/dl-jobs")
+WORK_ROOT = os.environ.get("WORK_ROOT", os.path.join(tempfile.gettempdir(), "dl-jobs"))
 JOB_TTL = int(os.environ.get("JOB_TTL_SECONDS", 45 * 60))
 MAX_ACTIVE = int(os.environ.get("MAX_ACTIVE_JOBS", 2))
 
