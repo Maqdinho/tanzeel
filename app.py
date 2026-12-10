@@ -77,9 +77,9 @@ def _runner(job, url, height, fmt_id, mode, caption, title, kind):
         job["status"] = "running"
         job["phase"] = "starting"
         path, info = engine.download(url, job["dir"], height=height, fmt_id=fmt_id,
-                                     job=job, on_progress=lambda j: None)
+                                     job=job, on_progress=lambda j: None, kind=kind)
         title = title or (info.get("title") if isinstance(info, dict) else "") or ""
-        if mode == "burn" and kind != "image":
+        if mode == "burn" and kind == "video":
             job["phase"] = "burning"
             job["pct"] = 0
             burned = os.path.join(job["dir"], "burned.mp4")
@@ -89,7 +89,11 @@ def _runner(job, url, height, fmt_id, mode, caption, title, kind):
             job["file_name"] = engine.safe_name((title or "video") + " - كابشن", "mp4")
         else:
             ext = os.path.splitext(path)[1].lstrip(".") or "mp4"
-            job["file_name"] = engine.safe_name(title or "download", ext)
+            if ext == "zip":
+                count = (info or {}).get("count") or 0
+                job["file_name"] = engine.safe_name(f"{title or 'صور'} - {count} صور", "zip")
+            else:
+                job["file_name"] = engine.safe_name(title or "download", ext)
         job["path"] = path
         job["size"] = os.path.getsize(path)
         job["status"] = "done"

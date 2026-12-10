@@ -100,7 +100,7 @@ function renderResult(url) {
   const info = state.info;
   $("title").textContent = info.title || "بدون عنوان";
   $("uploader").textContent = info.uploader || info.platform || "";
-  $("dur").textContent = info.duration_text || "";
+  $("dur").textContent = info.duration_text || (info.kind === "photos" ? `${info.count} صور` : "");
 
   const img = $("thumb-img");
   const src = info.thumbnail || info.image || "";
@@ -132,10 +132,11 @@ function renderResult(url) {
     box.appendChild(b);
   });
 
-  const isImage = info.kind === "image";
+  const isImage = info.kind === "image" || info.kind === "photos";
   $("quality-block").hidden = isImage;
   $("mode-block").hidden = isImage || !cap;
   $("qual-hint").textContent = isImage ? "" : `${(info.qualities || []).length} جودة متاحة`;
+  $("start").textContent = info.kind === "photos" ? "تنزيل الصور" : "تنزيل";
   syncMode();
 }
 
@@ -143,7 +144,7 @@ function syncMode() {
   const cap = state.caption;
   const burnBtn = document.querySelector('[data-mode="burn"]');
   burnBtn.disabled = !cap;
-  $("mode-block").hidden = !cap || state.kind === "image";
+  $("mode-block").hidden = !cap || state.kind !== "video";
   state.mode = cap && state.mode === "burn" ? "burn" : "original";
   for (const b of document.querySelectorAll(".seg-btn")) {
     b.classList.toggle("is-on", b.dataset.mode === state.mode);
@@ -233,7 +234,7 @@ async function poll() {
     $("save").setAttribute("download", state.fileName);
     $("done-name").textContent = state.fileName;
     $("done-size").innerHTML = `<span class="size-ltr">${fmtSize(data.size)}</span>`;
-    $("watch").hidden = state.kind === "image";
+    $("watch").hidden = state.kind !== "video";
     show("s-done");
     return;
   }

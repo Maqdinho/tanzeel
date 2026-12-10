@@ -10,9 +10,11 @@ import shutil
 import subprocess
 import threading
 import urllib.parse
+import zipfile
 import urllib.request
 
 from yt_dlp import YoutubeDL
+from yt_dlp.extractor.instagram import InstagramIE
 from yt_dlp.networking.impersonate import ImpersonateTarget
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -34,6 +36,18 @@ class EngineError(Exception):
         super().__init__(message or code)
         self.code = code
         self.message = message or code
+
+
+class _InstagramPhotosIE(InstagramIE):
+    """Instagram extractor that returns a post's images rather than refusing it.
+
+    yt-dlp only reports video, so it stops a photo post with "There is no video in
+    this post" before handing back the media it already read. Silencing that check
+    is all it takes to get the post's images; the video path is untouched.
+    """
+
+    def raise_no_formats(self, msg=None, **kwargs):
+        return None
 
 
 def _cookies_file():
@@ -205,11 +219,18 @@ def probe(url):
     if urllib.parse.urlparse(url).path.lower().endswith(IMAGE_EXT):
         return probe_image(url)
 
+    is_instagram = "instagram.com" in urllib.parse.urlparse(url).netloc.lower()
     opts = _base_opts(skip_download=True)
     try:
         info = _pick_entry(_run(opts, lambda ydl: ydl.extract_info(url, download=False)))
     except EngineError as exc:
-        # A photo post has no video stream; fall back to the page's image.
+        # A photo post has no video stream. Instagram carousels come back as image
+        # entries, which yt-dlp reports as "no video formats", so try the photos.
+        if is_instagram:
+            try:
+                return probe_photos(url)
+            except EngineError:
+                pass
         if exc.code in ("unsupported", "unavailable", "failed"):
             try:
                 return probe_image(url)
@@ -219,6 +240,11 @@ def probe(url):
 
     quals = qualities(info)
     if not quals:
+        if is_instagram:
+            try:
+                return probe_photos(url)
+            except EngineError:
+                pass
         try:
             return probe_image(url)
         except EngineError:
@@ -311,14 +337,100 @@ def probe_image(url):
     }
 
 
+# ---------------------------------------------------------------- photo posts
+
+def _image_score(url):
+    """Rank one Instagram image candidate: the untouched original wins.
+
+    Instagram hands back every size of the same picture - square crops (c0...),
+    downscales (..._s1080x1080...) and one entry with no size at all, which is the
+    file the uploader posted. Take that one, else the biggest downscale.
+    """
+    stp = urllib.parse.parse_qs(urllib.parse.urlparse(url).query).get("stp", [""])[0]
+    m = re.search(r"_s(\d+)x\d+", stp)
+    if m:
+        return int(m.group(1))
+    m = re.search(r"_p(\d+)x\d+", stp)
+    if m:
+        return 5000 + int(m.group(1))
+    return 30000                     # no size constraint: the original
+
+
+def _photo_post(url):
+    """Read a photo post through yt-dlp: (post info, one image URL per slide).
+
+    yt-dlp's Instagram extractor builds every slide of a post from the post's own
+    media list, so the image URLs come from the same request the video path makes.
+    It refuses a post with no video stream ("There is no video in this post"), and
+    that is exactly a photo post, so the refusal is turned off here instead of
+    fetching the page and hoping for an og:image tag Instagram does not serve.
+    """
+    if "instagram.com" not in urllib.parse.urlparse(url).netloc.lower():
+        raise EngineError("unsupported", "photo posts are read from Instagram")
+
+    def run(opts):
+        with YoutubeDL(opts) as ydl:
+            return _InstagramPhotosIE(ydl).extract(url)
+
+    opts = _base_opts(skip_download=True)
+    try:
+        info = run(opts)
+    except Exception as exc:  # noqa: BLE001 - yt-dlp raises ExtractorError
+        if "impersonate" not in str(exc).lower():
+            raise _classify(exc) from exc
+        opts = dict(opts)
+        opts.pop("impersonate", None)
+        try:
+            info = run(opts)
+        except Exception as exc2:  # noqa: BLE001
+            raise _classify(exc2) from exc2
+
+    if not isinstance(info, dict):
+        raise EngineError("no_media", "no images in this post")
+    entries = [e for e in (info.get("entries") or []) if isinstance(e, dict)] or [info]
+    urls = []
+    for entry in entries:
+        if entry.get("formats"):     # a video slide inside a mixed carousel
+            continue
+        cands = [t.get("url") for t in (entry.get("thumbnails") or []) if t.get("url")]
+        if cands:
+            urls.append(max(cands, key=_image_score))
+    if not urls:
+        raise EngineError("no_media", "no images in this post")
+    return info, urls
+
+
+def probe_photos(url):
+    """Read a photo post: every image in it, plus the caption the post carries."""
+    info, images = _photo_post(url)
+    title = (info.get("title") or "").strip()
+    if title.startswith("Video by "):      # yt-dlp names a photo post a video
+        title = "Post by " + title[len("Video by "):]
+    return {
+        "kind": "photos",
+        "id": info.get("id") or "",
+        "platform": (urllib.parse.urlparse(url).netloc or "").replace("www.", ""),
+        "title": title,
+        "uploader": (info.get("uploader") or info.get("channel") or "").strip(),
+        "caption": (info.get("description") or "").strip(),
+        "thumbnail": images[0],
+        "image": images[0],
+        "count": len(images),
+        "duration": 0,
+        "duration_text": "",
+        "qualities": [],
+    }
+
+
 # ---------------------------------------------------------------- download
 
-def download(url, workdir, height=None, fmt_id=None, on_progress=None, job=None):
+def download(url, workdir, height=None, fmt_id=None, on_progress=None, job=None, kind=None):
     """Download the media at a chosen height. Returns (path, info)."""
     os.makedirs(workdir, exist_ok=True)
 
-    if height == 0 or urllib.parse.urlparse(url).path.lower().endswith(IMAGE_EXT):
-        return _download_image(url, workdir, on_progress)
+    if (kind in ("image", "photos") or height == 0
+            or urllib.parse.urlparse(url).path.lower().endswith(IMAGE_EXT)):
+        return _download_images(url, workdir, on_progress, job=job)
 
     if fmt_id:
         fmt = f"{fmt_id}+ba/{fmt_id}/b"
@@ -370,6 +482,47 @@ def _find_media(workdir):
             if best is None or os.path.getsize(p) > os.path.getsize(best):
                 best = p
     return best
+
+
+def _download_images(url, workdir, on_progress=None, job=None):
+    """Save a photo post: one photo stays a photo, several become a zip."""
+    try:
+        _info, urls = _photo_post(url)
+    except EngineError:
+        urls = []
+    if not urls:
+        # Not a photo post we can read (a bare image link, say): take the page image.
+        return _download_image(url, workdir, on_progress)
+
+    files = []
+    for i, u in enumerate(urls, 1):
+        ext = os.path.splitext(urllib.parse.urlparse(u).path)[1].lower()
+        if ext not in IMAGE_EXT:
+            ext = ".jpg"
+        out = os.path.join(workdir, f"{i:02d}{ext}")
+        req = urllib.request.Request(u, headers={"User-Agent": UA,
+                                                 "Referer": "https://www.instagram.com/"})
+        with urllib.request.urlopen(req, timeout=40) as resp, open(out, "wb") as fh:
+            shutil.copyfileobj(resp, fh)
+        if not os.path.getsize(out):
+            raise EngineError("failed", "empty image")
+        files.append(out)
+        if job is not None:
+            job["phase"] = "downloading"
+            job["pct"] = round(i / len(urls) * 100, 1)
+        if on_progress:
+            on_progress({"phase": "downloading", "pct": round(i / len(urls) * 100, 1)})
+
+    if len(files) == 1:
+        return files[0], {"title": "", "count": 1}
+
+    zpath = os.path.join(workdir, "photos.zip")
+    with zipfile.ZipFile(zpath, "w", zipfile.ZIP_STORED) as z:
+        for path in files:
+            z.write(path, arcname=os.path.basename(path))
+    for path in files:
+        os.remove(path)
+    return zpath, {"title": "", "count": len(files)}
 
 
 def _download_image(url, workdir, on_progress=None):
