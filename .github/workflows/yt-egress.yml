@@ -1,0 +1,25 @@
+name: youtube-egress-check
+on:
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -q -r requirements.txt
+      - name: probe three videos
+        run: |
+          python - <<'PY'
+          import engine
+          for vid in ["aqz-KE-bpKQ", "jNQXAC9IVRw", "9bZkp7q19f0"]:
+              u = f"https://www.youtube.com/watch?v={vid}"
+              try:
+                  d = engine.probe(u)
+                  print(vid, "OK", d.get("kind"), [(q.get("label")) for q in (d.get("qualities") or [])][:4])
+              except Exception as e:
+                  print(vid, "ERR", getattr(e, "code", type(e).__name__), str(e)[:120])
+          PY
