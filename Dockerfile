@@ -1,9 +1,11 @@
 FROM python:3.11-slim
 
 # ffmpeg for merging + libass for the caption burn, Noto Color Emoji so emoji in
-# captions render, and the Arabic fonts used by the burned caption.
+# captions render. The Arabic caption font is bundled in assets/fonts and passed to
+# libass with fontsdir, so no Debian font package is needed (python:3.11-slim is
+# trixie now, where fonts-noto-naskh-arabic no longer exists).
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      ffmpeg fonts-noto-core fonts-noto-color-emoji fonts-noto-naskh-arabic \
+      ffmpeg fonts-noto-core fonts-noto-color-emoji \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
