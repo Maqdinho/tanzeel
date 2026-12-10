@@ -103,7 +103,9 @@ function renderResult(url) {
   $("dur").textContent = info.duration_text || (info.kind === "photos" ? `${info.count} صور` : "");
 
   const img = $("thumb-img");
-  const src = info.thumbnail || info.image || "";
+  const src = info.kind === "photos" && info.photos?.length
+    ? info.photos[0].thumb
+    : (info.thumbnail || info.image || "");
   img.src = src ? "/api/thumb?u=" + encodeURIComponent(src) : "";
   img.onerror = () => { img.style.display = "none"; };
   img.style.display = src ? "block" : "none";
@@ -132,13 +134,65 @@ function renderResult(url) {
     box.appendChild(b);
   });
 
-  const isImage = info.kind === "image" || info.kind === "photos";
+  const isPhoto = info.kind === "photos";
+  const isImage = info.kind === "image" || isPhoto;
   $("quality-block").hidden = isImage;
   $("mode-block").hidden = isImage || !cap;
   $("qual-hint").textContent = isImage ? "" : `${(info.qualities || []).length} جودة متاحة`;
-  $("start").textContent = info.kind === "photos" ? "تنزيل الصور" : "تنزيل";
+  $("start").hidden = isPhoto;
+  $("start").textContent = "تنزيل";
+  $("photos-block").hidden = !isPhoto;
+  if (isPhoto) renderPhotos();
   syncMode();
 }
+
+/* ---------- photos ---------- */
+
+const thumbUrl = (u) => "/api/thumb?u=" + encodeURIComponent(u);
+const photoUrl = (u) => "/api/photo?u=" + encodeURIComponent(u);
+
+function photoName(i) {
+  const base = (state.info?.title || "")
+    .replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 40).trim() || "photo";
+  return `${base}-${String(i).padStart(2, "0")}.jpg`;
+}
+
+function renderPhotos() {
+  const photos = state.info?.photos || [];
+  const grid = $("photo-grid");
+  grid.innerHTML = "";
+  photos.forEach((p, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "ph";
+    b.innerHTML = `<img loading="lazy" src="${thumbUrl(p.thumb)}" alt=""><span class="ph-n">${i + 1}</span>`;
+    b.onclick = () => openPhoto(p, i);
+    grid.appendChild(b);
+  });
+  $("photos-hint").textContent = `${photos.length} صور · اضغط على الصورة`;
+}
+
+function openPhoto(p, i) {
+  const name = photoName(i + 1);
+  $("p-img").src = photoUrl(p.full);
+  $("p-name").textContent = name;
+  const save = $("p-save");
+  save.href = photoUrl(p.full) + "&dl=1&name=" + encodeURIComponent(name);
+  save.setAttribute("download", name);
+  $("p-caption").textContent = state.caption || "";
+  $("p-caption").hidden = !state.caption;
+  $("pviewer").hidden = false;
+}
+
+function closePhoto() {
+  $("pviewer").hidden = true;
+  $("p-img").removeAttribute("src");
+}
+
+$("p-close").addEventListener("click", closePhoto);
+$("p-img").addEventListener("error", () => {
+  $("p-name").textContent = "الصورة مش راضية تفتح. اقفل وجرب اللينك تاني.";
+});
 
 function syncMode() {
   const cap = state.caption;

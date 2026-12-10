@@ -13,7 +13,7 @@ Mobile-first, Arabic RTL, built for a 366 px viewport.
 | X / Twitter | **Works** | Real 720p mp4 downloaded (1280x720 + audio). Caption comes from the post text. |
 | Facebook | **Works** for public videos | Real 720p mp4 downloaded. Formats are labelled HD / SD; FB reports no resolution. |
 | TikTok | **Works** | Real 1080x1920 mp4 downloaded. Requires `curl_cffi` impersonation (pinned in requirements). |
-| Instagram | **Public posts only** | Photo posts work: every image in a carousel is downloaded (one photo stays a .jpg, several come as a .zip). Videos/reels as before. Private posts still need a login. |
+| Instagram | **Public posts only** | Photo posts work: every image in a carousel is shown in the result, one tap per photo to save it to the phone (no zip). Videos/reels as before. Private posts still need a login. |
 | YouTube | **Does not work from a host** | Every player client returns "Sign in to confirm you're not a bot". Datacenter IP problem, not a code problem. |
 | Any page with an image | **Works** | og:image / twitter:image extraction, tested on Wikipedia. |
 

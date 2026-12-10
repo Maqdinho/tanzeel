@@ -10,7 +10,6 @@ import shutil
 import subprocess
 import threading
 import urllib.parse
-import zipfile
 import urllib.request
 
 from yt_dlp import YoutubeDL
@@ -339,21 +338,33 @@ def probe_image(url):
 
 # ---------------------------------------------------------------- photo posts
 
-def _image_score(url):
-    """Rank one Instagram image candidate: the untouched original wins.
+def _image_rank(url):
+    """Sort key for one Instagram candidate of the same picture.
 
-    Instagram hands back every size of the same picture - square crops (c0...),
-    downscales (..._s1080x1080...) and one entry with no size at all, which is the
-    file the uploader posted. Take that one, else the biggest downscale.
+    Instagram hands back every size: square crops (c0...), downscales
+    (..._s1080x1080..., ..._p1080x1080...) and one entry with no size at all,
+    which is the file the uploader posted. The original ranks highest, and an
+    aspect-preserved downscale ranks above a square crop of the same width.
     """
     stp = urllib.parse.parse_qs(urllib.parse.urlparse(url).query).get("stp", [""])[0]
-    m = re.search(r"_s(\d+)x\d+", stp)
-    if m:
-        return int(m.group(1))
     m = re.search(r"_p(\d+)x\d+", stp)
     if m:
-        return 5000 + int(m.group(1))
-    return 30000                     # no size constraint: the original
+        return (2, int(m.group(1)))
+    m = re.search(r"_s(\d+)x\d+", stp)
+    if m:
+        return (1, int(m.group(1)))
+    return (3, 0)                    # no size constraint: the original
+
+
+def _slide_urls(entry):
+    """(small, full) for one slide: a light copy for the grid, the original to save."""
+    ranked = [(_image_rank(u), u) for u in
+              (t.get("url") for t in (entry.get("thumbnails") or [])) if u]
+    if not ranked:
+        return None
+    full = max(ranked)[1]
+    light = [r for r in ranked if 400 <= r[0][1] <= 720]
+    return (max(light)[1] if light else full), full
 
 
 def _photo_post(url):
@@ -388,24 +399,30 @@ def _photo_post(url):
     if not isinstance(info, dict):
         raise EngineError("no_media", "no images in this post")
     entries = [e for e in (info.get("entries") or []) if isinstance(e, dict)] or [info]
-    urls = []
+    slides = []
     for entry in entries:
         if entry.get("formats"):     # a video slide inside a mixed carousel
             continue
-        cands = [t.get("url") for t in (entry.get("thumbnails") or []) if t.get("url")]
-        if cands:
-            urls.append(max(cands, key=_image_score))
-    if not urls:
+        pair = _slide_urls(entry)
+        if pair:
+            slides.append(pair)
+    if not slides:
         raise EngineError("no_media", "no images in this post")
-    return info, urls
+    return info, slides
 
 
 def probe_photos(url):
-    """Read a photo post: every image in it, plus the caption the post carries."""
-    info, images = _photo_post(url)
+    """Read a photo post: every image in it, plus the caption the post carries.
+
+    Each photo comes with a light copy for the grid and the original for saving,
+    so a phone never pulls the full picture just to show it.
+    """
+    info, slides = _photo_post(url)
     title = (info.get("title") or "").strip()
     if title.startswith("Video by "):      # yt-dlp names a photo post a video
         title = "Post by " + title[len("Video by "):]
+    photos = [{"i": n, "thumb": small, "full": full}
+              for n, (small, full) in enumerate(slides, 1)]
     return {
         "kind": "photos",
         "id": info.get("id") or "",
@@ -413,9 +430,10 @@ def probe_photos(url):
         "title": title,
         "uploader": (info.get("uploader") or info.get("channel") or "").strip(),
         "caption": (info.get("description") or "").strip(),
-        "thumbnail": images[0],
-        "image": images[0],
-        "count": len(images),
+        "thumbnail": photos[0]["full"],
+        "image": photos[0]["full"],
+        "photos": photos,
+        "count": len(photos),
         "duration": 0,
         "duration_text": "",
         "qualities": [],
@@ -428,9 +446,11 @@ def download(url, workdir, height=None, fmt_id=None, on_progress=None, job=None,
     """Download the media at a chosen height. Returns (path, info)."""
     os.makedirs(workdir, exist_ok=True)
 
-    if (kind in ("image", "photos") or height == 0
-            or urllib.parse.urlparse(url).path.lower().endswith(IMAGE_EXT)):
-        return _download_images(url, workdir, on_progress, job=job)
+    if kind == "photos":
+        # A photo set is served one photo at a time, straight to the gallery.
+        raise EngineError("unsupported", "photo sets are served per photo")
+    if height == 0 or urllib.parse.urlparse(url).path.lower().endswith(IMAGE_EXT):
+        return _download_image(url, workdir, on_progress)
 
     if fmt_id:
         fmt = f"{fmt_id}+ba/{fmt_id}/b"
@@ -482,47 +502,6 @@ def _find_media(workdir):
             if best is None or os.path.getsize(p) > os.path.getsize(best):
                 best = p
     return best
-
-
-def _download_images(url, workdir, on_progress=None, job=None):
-    """Save a photo post: one photo stays a photo, several become a zip."""
-    try:
-        _info, urls = _photo_post(url)
-    except EngineError:
-        urls = []
-    if not urls:
-        # Not a photo post we can read (a bare image link, say): take the page image.
-        return _download_image(url, workdir, on_progress)
-
-    files = []
-    for i, u in enumerate(urls, 1):
-        ext = os.path.splitext(urllib.parse.urlparse(u).path)[1].lower()
-        if ext not in IMAGE_EXT:
-            ext = ".jpg"
-        out = os.path.join(workdir, f"{i:02d}{ext}")
-        req = urllib.request.Request(u, headers={"User-Agent": UA,
-                                                 "Referer": "https://www.instagram.com/"})
-        with urllib.request.urlopen(req, timeout=40) as resp, open(out, "wb") as fh:
-            shutil.copyfileobj(resp, fh)
-        if not os.path.getsize(out):
-            raise EngineError("failed", "empty image")
-        files.append(out)
-        if job is not None:
-            job["phase"] = "downloading"
-            job["pct"] = round(i / len(urls) * 100, 1)
-        if on_progress:
-            on_progress({"phase": "downloading", "pct": round(i / len(urls) * 100, 1)})
-
-    if len(files) == 1:
-        return files[0], {"title": "", "count": 1}
-
-    zpath = os.path.join(workdir, "photos.zip")
-    with zipfile.ZipFile(zpath, "w", zipfile.ZIP_STORED) as z:
-        for path in files:
-            z.write(path, arcname=os.path.basename(path))
-    for path in files:
-        os.remove(path)
-    return zpath, {"title": "", "count": len(files)}
 
 
 def _download_image(url, workdir, on_progress=None):

@@ -71,6 +71,11 @@
         <button id="cap-more" class="link-btn" type="button" hidden>المزيد</button>
       </div>
 
+      <div class="block" id="photos-block" hidden>
+        <div class="block-head"><span>الصور</span><span class="muted small" id="photos-hint"></span></div>
+        <div class="photo-grid" id="photo-grid"></div>
+      </div>
+
       <div class="block" id="quality-block">
         <div class="block-head"><span>الجودة</span><span class="muted small" id="qual-hint"></span></div>
         <div class="chips" id="qualities"></div>
@@ -142,6 +147,16 @@
     </button>
     <button id="v-close" class="v-btn small" type="button" aria-label="إغلاق">✕</button>
   </div>
+
+<div id="pviewer" class="pviewer" hidden>
+  <button id="p-close" class="pclose" type="button" aria-label="إغلاق">✕</button>
+  <div class="v-caption" id="p-caption" dir="auto" hidden></div>
+  <img id="p-img" alt="">
+  <div class="pbar">
+    <span class="mono small" id="p-name"></span>
+    <a id="p-save" class="primary" download>حفظ الصورة</a>
+  </div>
+</div>
 
 <script src="/static/app.js"></script>
 </body>

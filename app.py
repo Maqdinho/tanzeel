@@ -1,6 +1,7 @@
 """Small web app: paste a link, get the file, optionally with the post caption burned in."""
 import ipaddress
 import os
+import re
 import shutil
 import socket
 import threading
@@ -89,11 +90,7 @@ def _runner(job, url, height, fmt_id, mode, caption, title, kind):
             job["file_name"] = engine.safe_name((title or "video") + " - كابشن", "mp4")
         else:
             ext = os.path.splitext(path)[1].lstrip(".") or "mp4"
-            if ext == "zip":
-                count = (info or {}).get("count") or 0
-                job["file_name"] = engine.safe_name(f"{title or 'صور'} - {count} صور", "zip")
-            else:
-                job["file_name"] = engine.safe_name(title or "download", ext)
+            job["file_name"] = engine.safe_name(title or "download", ext)
         job["path"] = path
         job["size"] = os.path.getsize(path)
         job["status"] = "done"
@@ -109,6 +106,9 @@ def _runner(job, url, height, fmt_id, mode, caption, title, kind):
 
 @app.post("/api/download")
 def api_download(body: DownloadIn):
+    if body.kind == "photos":
+        # Photo sets are saved one photo at a time from the result screen.
+        raise HTTPException(status_code=400, detail={"code": "unsupported"})
     active = sum(1 for j in JOBS.values() if j["status"] in ("queued", "running"))
     if active >= MAX_ACTIVE:
         raise HTTPException(status_code=429, detail={"code": "busy"})
@@ -147,10 +147,10 @@ def api_file(jid: str):
                         filename=name)
 
 
-@app.get("/api/thumb")
-def api_thumb(u: str):
-    parsed = urllib.parse.urlparse(u)
-    if parsed.scheme not in ("http", "https"):
+def _public_url(u: str) -> urllib.parse.ParseResult:
+    """Reject anything that is not a public http(s) URL (no local network fetches)."""
+    parsed = urllib.parse.urlparse(u or "")
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
         raise HTTPException(status_code=400, detail={"code": "bad_url"})
     try:
         for info in socket.getaddrinfo(parsed.hostname, None):
@@ -159,11 +159,45 @@ def api_thumb(u: str):
                 raise HTTPException(status_code=400, detail={"code": "bad_url"})
     except socket.gaierror as exc:
         raise HTTPException(status_code=400, detail={"code": "bad_url"}) from exc
+    return parsed
+
+
+def _photo_name(name: str) -> str:
+    """A safe filename for a saved photo: no separators, no header-breaking bytes."""
+    base = re.sub(r"[^\w\u0600-\u06FF .-]+", " ", name or "").strip()
+    base = re.sub(r"\s+", " ", base)[:60].strip(" .")
+    if not re.search(r"\.(jpe?g|png|webp|gif)$", base, re.I):
+        base = (base or "photo") + ".jpg"
+    return base
+
+
+@app.get("/api/thumb")
+def api_thumb(u: str):
+    _public_url(u)
     req = urllib.request.Request(u, headers={"User-Agent": engine.UA, "Referer": u})
     with urllib.request.urlopen(req, timeout=20) as resp:
         data = resp.read(8 * 1024 * 1024)
         ctype = resp.headers.get("Content-Type", "image/jpeg")
     return Response(data, media_type=ctype, headers={"Cache-Control": "max-age=3600"})
+
+
+@app.get("/api/photo")
+def api_photo(u: str, name: str = "photo.jpg", dl: int = 0):
+    """One photo of a post, served as an image or as a download for the gallery."""
+    _public_url(u)
+    req = urllib.request.Request(u, headers={"User-Agent": engine.UA,
+                                             "Referer": "https://www.instagram.com/"})
+    try:
+        with urllib.request.urlopen(req, timeout=25) as resp:
+            data = resp.read(12 * 1024 * 1024)
+            ctype = resp.headers.get("Content-Type", "image/jpeg")
+    except Exception as exc:  # noqa: BLE001 - the signed CDN link can expire
+        raise HTTPException(status_code=404, detail={"code": "photo_gone"}) from exc
+    headers = {"Cache-Control": "private, max-age=1800"}
+    if dl:
+        headers["Content-Disposition"] = ("attachment; filename*=UTF-8''" +
+                                          urllib.parse.quote(_photo_name(name)))
+    return Response(data, media_type=ctype, headers=headers)
 
 
 @app.get("/api/health")
