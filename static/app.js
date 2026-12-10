@@ -101,7 +101,7 @@ function renderResult(url) {
   const info = state.info;
   $("title").textContent = info.title || "بدون عنوان";
   $("uploader").textContent = info.uploader || info.platform || "";
-  $("dur").textContent = info.duration_text || (info.kind === "photos" ? `${info.count} صور` : "");
+  $("dur").textContent = info.duration_text || (info.kind === "photos" ? arCount(info.count) : "");
 
   const img = $("thumb-img");
   const src = info.kind === "photos" && info.photos?.length
@@ -211,14 +211,27 @@ function syncPhotoAll() {
   $("photo-all").textContent = list.every((p) => p.sel) ? "إلغاء الكل" : "تحديد الكل";
 }
 
+function arCount(n) {
+  if (n === 1) return "صورة واحدة";
+  if (n === 2) return "صورتين";
+  if (n >= 3 && n <= 10) return `${n} صور`;
+  return `${n} صورة`;
+}
+
+function arPicked(n) {
+  if (n === 1) return "صورة واحدة مختارة";
+  if (n === 2) return "صورتين مختارتين";
+  return `${arCount(n)} مختارة`;
+}
+
 function updatePhotoBar() {
   const total = allPhotos().length;
   const n = pickedPhotos().length;
   $("photos-hint").textContent = `${n} من ${total} مختارة`;
-  $("photo-count").textContent = n ? `${n} صور مختارة` : "مفيش صور مختارة";
+  $("photo-count").textContent = n ? arPicked(n) : "مفيش صور مختارة";
   const btn = $("photo-dl");
   btn.disabled = n === 0;
-  btn.textContent = n === 0 ? "تنزيل الصور" : (n === 1 ? "تنزيل صورة واحدة" : `تنزيل ${n} صور`);
+  btn.textContent = n === 0 ? "تنزيل الصور" : `تنزيل ${arCount(n)}`;
 }
 
 $("photo-all").addEventListener("click", () => {
@@ -237,7 +250,7 @@ function downloadSelected() {
   const btn = $("photo-dl");
   btn.disabled = true;
   note.hidden = false;
-  note.textContent = "بننزّل " + list.length + " صور. لو المتصفح سألك مرة واحدة، اختار «السماح».";
+  note.textContent = "بننزّل " + arCount(list.length) + ". لو المتصفح سألك مرة واحدة، اختار «السماح».";
   list.forEach((p, i) => {
     setTimeout(() => {
       const name = photoName(p.i);
