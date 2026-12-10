@@ -63,6 +63,12 @@ def index():
         return Response(fh.read(), media_type="text/html; charset=utf-8")
 
 
+@app.get("/phone")
+def phone():
+    with open(os.path.join(HERE, "static", "phone.html"), "rb") as fh:
+        return Response(fh.read(), media_type="text/html; charset=utf-8")
+
+
 @app.post("/api/probe")
 def api_probe(body: ProbeIn):
     url = (body.url or "").strip()

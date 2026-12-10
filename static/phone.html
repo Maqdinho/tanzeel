@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0c10">
+<title>شغل التطبيق على تليفونك · تنزيل</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="app">
+
+  <header class="top">
+    <div class="mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
+    </div>
+    <div class="brand">
+      <span class="name">تنزيل</span>
+      <span class="tag">على تليفونك</span>
+    </div>
+    <a class="back-link" href="/">رجوع</a>
+  </header>
+
+  <main>
+    <h1>شغّل التطبيق على تليفونك</h1>
+    <p class="lede">يوتيوب بيرفض سيرفرات الاستضافة ("تأكد إنك مش بوت") مهما جرّبنا. شبكة تليفونك مش مرفوضة، فالتطبيق بيشتغل على تليفونك وتفتحه من كروم. التحويل بينزل في مجلد Download زي أي تحميل عادي.</p>
+
+    <p class="note">الخطوات مرة واحدة بس. التحميل نفسه بعد كده من غير نت بطيء ولا انتظار.</p>
+
+    <section class="step">
+      <h2><span class="num">1</span> نزّل Termux</h2>
+      <p>من F-Droid، مش من Play Store (نسخة المتجر قديمة ومش هتشتغل).</p>
+      <a class="link-btn" href="https://f-droid.org/packages/com.termux/" target="_blank" rel="noopener">فتح صفحة Termux على F-Droid</a>
+    </section>
+
+    <section class="step">
+      <h2><span class="num">2</span> في Termux، انسخ السطور دي والصقها</h2>
+      <div class="cmd">
+        <button class="copy" type="button" aria-label="نسخ الأمر">نسخ</button>
+        <code>pkg update -y &amp;&amp; pkg install -y proot-distro
+proot-distro install debian
+proot-distro login debian</code>
+      </div>
+      <p class="hint">آخر سطر هيدخلك على لينكس جوه التليفون. استنى لحد ما تشوف <span dir="ltr">root@localhost</span>.</p>
+    </section>
+
+    <section class="step">
+      <h2><span class="num">3</span> جوّه Debian، نزّل التطبيق</h2>
+      <div class="cmd">
+        <button class="copy" type="button" aria-label="نسخ الأمر">نسخ</button>
+        <code>apt update &amp;&amp; apt install -y python3 python3-pip git ffmpeg
+git clone https://github.com/Maqdinho/tanzeel
+cd tanzeel
+pip install --break-system-packages -r requirements.txt</code>
+      </div>
+      <p class="hint">ده أطول سطر، بياخد كام دقيقة على الواي فاي.</p>
+    </section>
+
+    <section class="step">
+      <h2><span class="num">4</span> شغّل التطبيق</h2>
+      <div class="cmd">
+        <button class="copy" type="button" aria-label="نسخ الأمر">نسخ</button>
+        <code>python3 -m uvicorn app:app --host 127.0.0.1 --port 8000</code>
+      </div>
+      <p class="hint">سيب Termux مفتوح وشغّال وقت التحميل.</p>
+    </section>
+
+    <section class="step">
+      <h2><span class="num">5</span> افتح كروم</h2>
+      <p>اكتب العنوان ده في كروم على نفس التليفون:</p>
+      <div class="cmd">
+        <button class="copy" type="button" aria-label="نسخ العنوان">نسخ</button>
+        <code>http://127.0.0.1:8000</code>
+      </div>
+      <p class="hint">هتلاقي نفس الشاشة: الصق لينك البوست، اختار الجودة، نزّل.</p>
+    </section>
+
+    <section class="tips">
+      <h2>حاجات تفيدك</h2>
+      <ul>
+        <li>أول تثبيت حجمه حوالي 1 جيجا، خليه على الواي فاي.</li>
+        <li>لو النظام بيهدّي التطبيقات، اكتب في Termux: <span dir="ltr">termux-wake-lock</span>.</li>
+        <li>عايز تقفل التطبيق؟ ارجع لـ Termux واضغط <span dir="ltr">Ctrl+C</span>.</li>
+        <li>يوتيوب هنا بيشتغل لأن الطلب خارج من شبكة تليفونك، مش من سيرفر.</li>
+        <li>إنستجرام و X وفيسبوك شغالين على الموقع العادي زي ما هما.</li>
+      </ul>
+    </section>
+
+    <a class="primary back-home" href="/">رجوع للتحميل العادي</a>
+  </main>
+</div>
+
+<script>
+document.querySelectorAll(".copy").forEach(function (btn) {
+  btn.addEventListener("click", async function () {
+    var code = btn.parentElement.querySelector("code").textContent;
+    var done = false;
+    try {
+      await navigator.clipboard.writeText(code);
+      done = true;
+    } catch (e) {
+      done = false;
+    }
+    if (!done) {
+      var ta = document.createElement("textarea");
+      ta.value = code;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); done = true; } catch (e) { done = false; }
+      ta.remove();
+    }
+    btn.textContent = done ? "اتنسخ ✓" : "انسخ يدوي";
+    btn.classList.add("ok");
+    setTimeout(function () {
+      btn.textContent = "نسخ";
+      btn.classList.remove("ok");
+    }, 1800);
+  });
+});
+</script>
+</body>
+</html>
