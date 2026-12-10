@@ -194,8 +194,8 @@ body.has-photo-bar main{padding-bottom:150px}
 .step p{margin:0 0 10px;font-size:14px;color:var(--muted)}
 .step p.hint{margin:8px 0 0;font-size:12.5px}
 .cmd{position:relative;background:#0d1117;border:1px solid var(--line);border-radius:14px;padding:12px 12px 12px 12px}
-.cmd code{display:block;direction:ltr;text-align:left;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;line-height:1.75;color:#d7e2ef;white-space:pre-wrap;word-break:break-word;padding-inline-start:0}
-.copy{position:absolute;top:8px;inset-inline-end:8px;background:var(--card2);color:var(--txt);border:1px solid var(--line);border-radius:999px;font-size:12px;padding:5px 12px;cursor:pointer;font-family:inherit}
+.cmd code{display:block;padding-top:24px;direction:ltr;text-align:left;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;line-height:1.75;color:#d7e2ef;white-space:pre-wrap;word-break:break-word;padding-inline-start:0}
+.copy{position:absolute;top:6px;inset-inline-end:auto;inset-inline-start:8px;background:var(--card2);color:var(--txt);border:1px solid var(--line);border-radius:999px;font-size:12px;padding:5px 12px;cursor:pointer;font-family:inherit}
 .copy.ok{background:var(--mint);color:#06131a;border-color:var(--mint)}
 .link-btn{display:inline-block;background:var(--card2);border:1px solid var(--line);color:var(--txt);text-decoration:none;font-size:14px;padding:10px 14px;border-radius:12px}
 .tips{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin:0 0 18px}
