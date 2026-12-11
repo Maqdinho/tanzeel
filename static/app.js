@@ -160,6 +160,38 @@ function photoName(i) {
   return `${base}-${String(i).padStart(2, "0")}.jpg`;
 }
 
+/* A phone browser drops a download that no tap started, so the photos are
+   fetched while the grid is on screen: the tap then only opens the share
+   sheet, and the gallery gets the files the way the phone expects. */
+const photoFiles = new Map();          // photo number -> File
+
+function canShareFiles() {
+  if (!navigator.canShare || !navigator.share) return false;
+  try {
+    const probe = new File([new Blob([""], { type: "image/jpeg" })], "a.jpg", { type: "image/jpeg" });
+    return navigator.canShare({ files: [probe] });
+  } catch (_) {
+    return false;
+  }
+}
+
+async function preparePhotos(list) {
+  const todo = list.filter((p) => !photoFiles.has(p.i));
+  let next = 0;
+  const worker = async () => {
+    while (next < todo.length) {
+      const p = todo[next++];
+      try {
+        const res = await fetch(photoUrl(p.full));
+        if (!res.ok) continue;
+        const blob = await res.blob();
+        photoFiles.set(p.i, new File([blob], photoName(p.i), { type: blob.type || "image/jpeg" }));
+      } catch (_) { /* the note asks him to tap again */ }
+    }
+  };
+  await Promise.all([worker(), worker(), worker()]);
+}
+
 const allPhotos = () => state.info?.photos || [];
 const pickedPhotos = () => allPhotos().filter((p) => p.sel);
 
@@ -231,7 +263,8 @@ function updatePhotoBar() {
   $("photo-count").textContent = n ? arPicked(n) : "مفيش صور مختارة";
   const btn = $("photo-dl");
   btn.disabled = n === 0;
-  btn.textContent = n === 0 ? "تنزيل الصور" : `تنزيل ${arCount(n)}`;
+  btn.textContent = n === 0 ? "حفظ الصور" : `حفظ ${arCount(n)}`;
+  preparePhotos(pickedPhotos());
 }
 
 $("photo-all").addEventListener("click", () => {
@@ -243,13 +276,7 @@ $("photo-all").addEventListener("click", () => {
   updatePhotoBar();
 });
 
-function downloadSelected() {
-  const list = pickedPhotos();
-  if (!list.length) return;
-  const note = $("photo-note");
-  const btn = $("photo-dl");
-  btn.disabled = true;
-  note.hidden = false;
+function downloadEach(list, note, btn) {
   note.textContent = "بننزّل " + arCount(list.length) + ". لو المتصفح سألك مرة واحدة، اختار «السماح».";
   list.forEach((p, i) => {
     setTimeout(() => {
@@ -271,7 +298,40 @@ function downloadSelected() {
   });
 }
 
-$("photo-dl").addEventListener("click", downloadSelected);
+async function saveSelected() {
+  const list = pickedPhotos();
+  if (!list.length) return;
+  const note = $("photo-note");
+  const btn = $("photo-dl");
+  btn.disabled = true;
+  note.hidden = false;
+
+  if (canShareFiles()) {
+    if (!list.every((p) => photoFiles.has(p.i))) {
+      note.textContent = "بنجهّز الصور… استنى ثانية صغيرة ودوس تاني.";
+      await preparePhotos(list);
+      btn.disabled = false;
+      return;
+    }
+    try {
+      await navigator.share({ files: list.map((p) => photoFiles.get(p.i)) });
+      note.textContent = "من القائمة اختار «حفظ الصور»، وهي بتنزل في الجاليري على طول.";
+      btn.disabled = false;
+      return;
+    } catch (err) {
+      if (err && err.name === "AbortError") {
+        note.textContent = "مفيش حاجة اتحفظت. دوس تاني وقت ما تكون جاهز.";
+        btn.disabled = false;
+        return;
+      }
+      /* the share sheet is not really there: fall through to plain downloads */
+    }
+  }
+
+  downloadEach(list, note, btn);
+}
+
+$("photo-dl").addEventListener("click", saveSelected);
 
 function openPhoto(p) {
   const name = photoName(p.i);
@@ -286,6 +346,22 @@ function openPhoto(p) {
   syncPickBtn();
   $("pviewer").hidden = false;
 }
+
+$("p-save").addEventListener("click", async (e) => {
+  const p = state.viewing;
+  if (!p || !canShareFiles()) return;      // the plain link still works without sharing
+  const file = photoFiles.get(p.i);
+  if (!file) {
+    e.preventDefault();
+    $("p-name").textContent = "بنجهّز الصورة… دوس «حفظ الصورة» تاني.";
+    await preparePhotos([p]);
+    return;
+  }
+  e.preventDefault();
+  try {
+    await navigator.share({ files: [file] });
+  } catch (_) {}
+});
 
 function syncPickBtn() {
   const p = state.viewing;
